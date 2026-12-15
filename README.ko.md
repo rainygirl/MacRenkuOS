@@ -30,14 +30,22 @@ renkuos
 
 ## 사용하기
 
-실행할 때마다 같은 라이브 미디어로 부팅합니다; 설치할 것도 거쳐야 할 화면도
-없습니다. 쓰기 내용은 ISO 옆의 qcow2 오버레이에 계속 남습니다
-(`~/Library/Application Support/Renku/renku-arm64-live-overlay.qcow2`를
-지우면 깨끗한 라이브 세션으로 초기화됩니다) -- 그래서 설치된 디스크와
-마찬가지로, 창을 닫거나 QEMU를 종료하기 전에 게스트를 제대로 종료해야
-합니다(Deskbar > Shut Down).
+실행할 때마다 같은 라이브 미디어로 부팅합니다. 설치할 것도 거쳐야 할 화면도
+없습니다. 시스템에 쓴 내용은 qcow2 오버레이에, 홈 폴더는 별도 디스크에 남고,
+둘 다 `~/Library/Application Support/Renku`에 있습니다.
+
+- **종료하면 세션이 저장됩니다.** 창을 닫거나 Cmd-Q를 누르면 RenkuOS를 그대로
+  저장하고, 다음 `renkuos`에서 몇 초 만에 이어집니다. 완전히 끄려면 Deskbar >
+  Shut Down을 씁니다.
+- **업데이트.** 새 릴리스는 RenkuOS가 실행되는 동안 내려받아 두었다가, 다음에
+  RenkuOS 안에서 끌 때 바꿔 넣습니다. 홈 폴더와 설치한 앱은 그대로입니다.
+- `renkuos --status`로 릴리스·디스크·저장된 세션을 보고,
+  `renkuos --restore`로 마지막 정상 종료 때 남긴 복사본을 부팅합니다.
 
 ## 공유 폴더
 
-RenkuOS가 실행되는 동안 Finder의 "위치"에 **RenkuOS**가 나타납니다.
-로그인 없이 파일을 끌어다 넣고 꺼낼 수 있습니다. `RENKU_SHARE=0 renkuos`로 끌 수 있습니다.
+- RenkuOS가 실행되는 동안 홈 폴더가 Finder의 "위치"에 **RenkuOS**로
+  나타납니다. `RENKU_SHARE=0 renkuos`로 끕니다.
+- 반대로 맥의 `~/RenkuOS`가 RenkuOS에서 **Mac** 볼륨(`/Mac`)이 됩니다.
+  `RENKU_MAC_FOLDER=0 renkuos`로 끕니다.
+- Finder에서 창으로 끌어다 놓은 파일은 놓은 자리의 RenkuOS 폴더 창으로 들어갑니다.

@@ -5,34 +5,23 @@
 #
 # or download it and run `bash macrenkuos.sh` / `./macrenkuos.sh` directly.
 # No install step, no separate disk: every run boots the same live medium
-# (R Chromium included, no Installer on it -- see renku-arm64's arm64-patch
-# 0041-0044) off a qcow2 overlay next to the ISO. That overlay is the
-# guest's only writable storage and persists across runs -- delete
-# ~/Library/Application Support/Renku/renku-arm64-live-overlay.qcow2 to
-# reset to a pristine live session.
-#
-# Each run also checks the GitHub release for a newer image; if one
-# exists, it's downloaded and the old overlay is dropped (a new ISO
-# invalidates it). No network, or a live session already running: the
-# cached ISO/overlay are left alone.
-#
-# While the guest runs, its boot volume is mounted on the Mac as a network
-# volume named RenkuOS (Finder > Locations) -- run-qemu-renku-arm64.sh does
-# that, against renku-arm64's arm64-patch 0047; RENKU_SHARE=0 turns it off.
+# (R Chromium included) off a qcow2 overlay, with the home folder on a disk
+# of its own, in ~/Library/Application Support/Renku. What runs it is
+# renkuos-arm64's qemu-renkuos.sh, fetched fresh every time: quitting saves
+# the session and the next run picks it up, a new release is downloaded
+# while RenkuOS runs and put in place at the next shutdown from inside, and
+# the Mac folder ~/RenkuOS is /Mac in RenkuOS. Arguments pass through to it
+# (e.g. --status, --restore, --report).
 #
 # The first run installs itself as a `renkuos` command on PATH, so later
 # runs are just `renkuos`.
 set -euo pipefail
 
 DATA="$HOME/Library/Application Support/Renku"
-mkdir -p "$DATA/tools/qemu-notch"
+mkdir -p "$DATA"
 cd "$DATA"
 
 REPO_RAW="https://raw.githubusercontent.com/rainygirl/renkuos-arm64/main"
-ISO="$DATA/renku-arm64-live.iso"
-ISO_OVERLAY="$DATA/renku-arm64-live-overlay.qcow2"
-ISO_URL="https://github.com/rainygirl/renkuos-arm64/releases/latest/download/renku-arm64-live-current.iso"
-TAG_FILE="$DATA/renku-arm64-live.tag"
 
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
 	C_INFO=$'\033[1;36m'
@@ -105,49 +94,17 @@ if ! command -v qemu-system-aarch64 >/dev/null 2>&1; then
 	brew install qemu
 fi
 
-info "Fetching the QEMU launcher"
-curl -fsSL -o run-qemu-renku-arm64.sh "$REPO_RAW/run-qemu-renku-arm64.sh"
-chmod +x run-qemu-renku-arm64.sh
-curl -fsSL -o tools/qemu-notch/qemu-notch.m "$REPO_RAW/tools/qemu-notch/qemu-notch.m"
-curl -fsSL -o tools/qemu-notch/build.sh "$REPO_RAW/tools/qemu-notch/build.sh"
-chmod +x tools/qemu-notch/build.sh
+# Everything else -- the launcher, the notch dylib, the live image and its
+# updates -- is renkuos-arm64's qemu-renkuos.sh, fetched fresh each run: it
+# keeps a session saved when RenkuOS was last quit (a new release waits for
+# a shutdown from inside, as the launcher downloads it meanwhile), checks
+# the image against the release's SHA-256, and keeps the home folder's disk
+# across releases. Both use the same folder, so nothing moves.
+info "Fetching the RenkuOS launcher"
+curl -fsSL --max-time 30 -o qemu-renkuos.sh.part "$REPO_RAW/qemu-renkuos.sh" \
+	&& mv qemu-renkuos.sh.part qemu-renkuos.sh \
+	|| { rm -f qemu-renkuos.sh.part; [ -s qemu-renkuos.sh ] || { err "Could not download the launcher."; exit 1; }; }
+chmod +x qemu-renkuos.sh
 
-check_for_update() {
-	# Don't yank the ISO out from under an already-running live session.
-	if pgrep -f "qemu-system-aarch64.*renku-arm64-live-overlay" >/dev/null 2>&1; then
-		return
-	fi
-
-	local latest=""
-	latest="$(curl -fsSL --max-time 5 \
-		https://api.github.com/repos/rainygirl/renkuos-arm64/releases/latest \
-		| grep -m1 '"tag_name"' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/')" || true
-	[ -n "$latest" ] || return 0   # offline, or the API call failed -- keep the cache
-
-	local current=""
-	[ -f "$TAG_FILE" ] && current="$(cat "$TAG_FILE")"
-	if [ -s "$ISO" ] && [ "$latest" = "$current" ]; then
-		return 0
-	fi
-
-	info "Downloading the RenkuOS live image ($latest, ~310MB)"
-	if curl -fL --retry 3 --max-time 600 -o "$ISO.part" "$ISO_URL"; then
-		mv "$ISO.part" "$ISO"
-		rm -f "$ISO_OVERLAY"   # a new ISO invalidates the old overlay
-		echo "$latest" >"$TAG_FILE"
-	else
-		rm -f "$ISO.part"
-		err "Download failed; keeping the cached image."
-	fi
-}
-check_for_update
-
-if [ ! -s "$ISO" ]; then
-	err "No cached RenkuOS image and the download failed."
-	exit 1
-fi
-
-export RENKU_ISO="$ISO"
 export LIVE_DISK_GB="${LIVE_DISK_GB:-16}"
-info "Booting RenkuOS"
-exec ./run-qemu-renku-arm64.sh --live
+FOREGROUND=1 exec ./qemu-renkuos.sh "$@"

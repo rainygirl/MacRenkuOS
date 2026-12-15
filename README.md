@@ -32,14 +32,24 @@ renkuos
 ## Using it
 
 Every launch boots the same live medium; there is nothing to install and
-nothing to click through. Writes persist in a qcow2 overlay next to the
-ISO (delete
-`~/Library/Application Support/Renku/renku-arm64-live-overlay.qcow2` to
-reset to a pristine live session) -- so shut the guest down properly
-(Deskbar > Shut Down) before closing the window or quitting QEMU, the
-same way you would an installed disk.
+nothing to click through. The system's writes persist in a qcow2 overlay,
+the home folder on a disk of its own, both in
+`~/Library/Application Support/Renku`.
 
-## Shared folder
+- **Quitting saves the session.** Closing the window or Cmd-Q saves
+  RenkuOS as it is, and the next `renkuos` picks up where it was in a few
+  seconds. Deskbar > Shut Down shuts it down instead.
+- **Updates.** A new release is downloaded while RenkuOS runs, and put in
+  place the next time you shut RenkuOS down from inside; your home folder
+  and the apps you installed stay.
+- `renkuos --status` shows the release, the disks and a saved session;
+  `renkuos --restore` boots the copies kept after the last clean shutdown.
 
-While RenkuOS runs, its disk appears in Finder as **RenkuOS** (Locations).
-Drag files in or out -- no login needed. `RENKU_SHARE=0 renkuos` turns it off.
+## Shared folders
+
+- While RenkuOS runs, its home folder appears in Finder as **RenkuOS**
+  (Locations). `RENKU_SHARE=0 renkuos` turns it off.
+- The other way round, `~/RenkuOS` on the Mac is the volume **Mac** in
+  RenkuOS (`/Mac`). `RENKU_MAC_FOLDER=0 renkuos` turns it off.
+- Files dragged from the Finder onto the window land in the RenkuOS folder
+  window under them.
